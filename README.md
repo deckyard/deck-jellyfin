@@ -13,6 +13,8 @@ users, library scans, scheduled tasks and the sessions of clients playing
 media. Every request has a deadline and a response cap, and plain http is
 refused except to this machine unless allowed.
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 **[Documentation](https://deckyard.github.io/deck-jellyfin/)**
 
 ## Install
