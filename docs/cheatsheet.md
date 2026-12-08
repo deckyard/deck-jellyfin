@@ -91,7 +91,7 @@ is a `Client`; a `query` is a `list of string` of `name=value` parameters.
 | `clientName as string` | the client name the server shows |
 | `deviceName as string` | the device name the server shows |
 | `deviceId as string` | the device id |
-| `tls as http.TlsOptions` | certificate checks for https |
+| `tls as net.TLSOptions` | certificate checks for https |
 | `allowPlainHttp as bool` | plain http to another machine allowed |
 | `timeoutMs as int` | the deadline of one request |
 | `maxBytes as int` | the largest response |

@@ -150,7 +150,7 @@ func testClientUrlsAndSettings() {
     checkUrl(withPlainHttp($lan));
     testing.assertEqual(withTimeout($c, 5000).timeoutMs, 5000);
     testing.assertEqual(withMaxBytes($c, 65536).maxBytes, 65536);
-    testing.assertTrue(withTls($c, http.TlsOptions{skipVerify: true}).tls.skipVerify);
+    testing.assertTrue(withTls($c, net.TLSOptions{skipVerify: true}).tls.skipVerify);
     for (def bad in ["short", "has space here", "quote\"inside"]) {
         try {
             withToken($c, $bad);
