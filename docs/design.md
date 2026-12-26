@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -19,7 +16,7 @@ administration; `call` reaches the REST side of them.
 ## Decisions
 
 - **The 10.9-and-later routes.** The OpenAPI description is the source of
-  truth, checked against version 12.4.0. The deck uses the newer routes
+  truth, checked against version 10.11.2. The deck uses the newer routes
   (`userId` as a query parameter, `/UserViews`, `/UserItems/Resume`,
   `/UserPlayedItems/{id}`, `/UserFavoriteItems/{id}`); the older
   `/Users/{userId}/Items...` routes are gone from the description.
@@ -85,37 +82,36 @@ administration; `call` reaches the REST side of them.
 - **Address checks** on every request: ports 1 to 65535, real host labels,
   plain path segments.
 - **Server text is cleaned** before it reaches a message: control
-  characters, bidirectional overrides and invisible separators become `?`.
+  characters, bidirectional overrides and invisible separators become `?`. A
+  refused base URL is quoted with its user name and password as `***`.
 - `withTls` takes a private CA (`caCert`), or turns verification off
   (`skipVerify`) for a self-signed server.
 
 ## Testing and validation
 
-- 17 tests against a single-threaded loopback fake that answers scripted
+- 19 tests against a single-threaded loopback fake that answers scripted
   replies keyed by method and path (the fake comes from `@deckyard/fhir`).
-- Checked live against Jellyfin 12.4.0 in a container, set up through the
+- Checked live against Jellyfin 10.11.2 in a container, set up through the
   startup API with a generated film and two episodes: every export and both
   examples. Learned there: a refused login is 401; `/Users` answers any
   signed-in user on a default server; `me` with an API key is 400; `resume`
   stays empty for media shorter than the server's minimum resume length (5
   minutes by default); `/Items/Latest` groups episodes into their series.
-- The review fixes of 2026-11-13 (token and id validation, address checks,
-  paging consistency, entry validation) were tested against the fake only.
+- Token and id validation, the address checks, paging consistency and entry
+  validation are tested against the fake only.
 - Not confirmed live: that `logout` with an API key leaves the key working,
   and that a login ends the earlier session of the same user and device id
   (both from reading the server's source).
 
 ## Known limitations and open questions
 
-- The cancel and cap checks also match the old messages, for interpreters
-  older than the kinds; the fallbacks go at the next floor raise.
 
 ## Dependencies on the interpreter
 
-- Floor `>=0.28.0` (the calls 0.29.0 removes are replaced by their 0.28.0 forms), the default binary and the `net` capability (not
-  `jennifer-tiny`). The UTF-8 codecs of `encoding.encode` / `decode` and
-  `strings.replicate` arrived in 0.27.0.
-- `http.requestWithBytes` with a byte cap, `task.waitTimeout` and
+- Floor `>=0.29.0`, for the declared return types of the exported functions
+  (0.29.0) and `http.sendBytes`; the default binary and the `net`
+  capability (not `jennifer-tiny`).
+- `http.sendBytes` with a byte cap, `task.waitTimeout` and
   `task.cancel`.
 - A reached cap and a cancelled task told by kind (`jennifer`'s M28.54,
   M28.55, M28.57), and network failures as `net.NetError` (M28.65).
