@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jellyfin - library: what a user sees. Libraries, items with paging and
 # search, latest additions, resume and next up, episodes, played and
@@ -8,8 +8,7 @@
 # include.
 
 /**
- * The most items `allItems` reads: 20000, with each item's JSON about 450 MB
- * on Jennifer 0.27.0 and 260 MB from 0.28.0 on.
+ * The most items `allItems` reads: 20000, with each item's JSON about 260 MB.
  */
 export def const MAX_ITEMS as int init 20000;
 
@@ -46,7 +45,8 @@ def const IMAGE_TYPES as list of string init [
  *
  * @field id {string} the item's id
  * @field name {string} its name
- * @field type {string} its kind: `Movie`, `Series`, `Season`, `Episode`, `MusicAlbum`, `Audio`, `Folder`, `CollectionFolder`, ...
+ * @field type {string} its kind: `Movie`, `Series`, `Season`, `Episode`, `MusicAlbum`, `Audio`,
+ *   `Folder`, `CollectionFolder`, ...
  * @field parentId {string} the folder, season or album it is in, `""` when none or not sent
  * @field seriesId {string} the series of an episode or season, `""` otherwise
  * @field seriesName {string} that series' name
@@ -54,7 +54,8 @@ def const IMAGE_TYPES as list of string init [
  * @field episode {int} an episode's number (a track's number on an album), 0 when none
  * @field year {int} the production year, 0 when unknown
  * @field runtimeSeconds {int} the length in seconds, 0 when unknown
- * @field path {string} the file or folder on the server, `""` when the server does not tell this user (every list call asks for it; a `fields=` of your own in `items` replaces that)
+ * @field path {string} the file or folder on the server, `""` when the server does not tell this
+ *   user (every list call asks for it; a `fields=` of your own in `items` replaces that)
  * @field played {bool} the user has played it
  * @field favorite {bool} it is one of the user's favourites
  * @field positionSeconds {int} where the user stopped, for resume; 0 when not started
@@ -96,7 +97,8 @@ export def struct Page {
  *
  * @field id {string} its id, the `parentId` of what is in it
  * @field name {string} its name
- * @field collectionType {string} `movies`, `tvshows`, `music`, `books`, `homevideos`, `boxsets`, `playlists`, ... or `""` for mixed
+ * @field collectionType {string} `movies`, `tvshows`, `music`, `books`, `homevideos`, `boxsets`,
+ *   `playlists`, ... or `""` for mixed
  */
 export def struct Library {
     id as string,
@@ -137,7 +139,11 @@ func intAt(v as json.Value, ptr as string) {
     if ($t != "int") {
         fail(shown($ptr) + " is a " + $t + ", not an integer");
     }
-    return json.asInt($v, $ptr);
+    try {
+        return json.asInt($v, $ptr);
+    } catch (e) {
+        fail(shown($ptr) + " is out of range: " + cleaned(json.encode(json.get($v, $ptr)), 40));
+    }
 }
 
 /**
@@ -246,7 +252,7 @@ func userParam(c as Client, what as string) {
  *       io.printf("%s (%s)\n", $l.name, $l.collectionType);
  *   }
  */
-export func libraries(c as Client) {
+export func libraries(c as Client) as list of Library {
     def v as json.Value init request(
         $c,
         "GET",
@@ -268,14 +274,18 @@ export func libraries(c as Client) {
  * One page of the user's items, filtered and sorted by the server.
  *
  * @param c {Client} the client, signed in or with `withUser`
- * @param query {list of string} parameters as `name=value`: `parentId=<library>`, `recursive=true`, `includeItemTypes=Movie,Series`, `searchTerm=...`, `isPlayed=false`, `sortBy=SortName`, `sortOrder=Descending`, `fields=Path,Overview`, `startIndex=0`, `limit=50`, ...
+ * @param query {list of string} parameters as `name=value`: `parentId=<library>`, `recursive=true`,
+ *   `includeItemTypes=Movie,Series`, `searchTerm=...`, `isPlayed=false`, `sortBy=SortName`,
+ *   `sortOrder=Descending`, `fields=Path,Overview`, `startIndex=0`, `limit=50`, ...
  * @return {Page} the page
- * @throws {Error} kind "jellyfin" when no user is set, a parameter is malformed, or the request fails
+ * @throws {Error} kind "jellyfin" when no user is set, a parameter is malformed, or the request
+ *   fails
  * @example
- *   def p as jellyfin.Page init jellyfin.items($c, ["includeItemTypes=Movie", "recursive=true", "limit=20"]);
+ *   def p as jellyfin.Page init jellyfin.items($c, ["includeItemTypes=Movie", "recursive=true",
+ *       "limit=20"]);
  *   io.printf("%d movies\n", $p.total);
  */
-export func items(c as Client, query as list of string) {
+export func items(c as Client, query as list of string) as Page {
     def q as list of string init [userParam($c, "items")];
     def hasFields as bool init false;
     for (def x in $query) {
@@ -295,13 +305,17 @@ export func items(c as Client, query as list of string) {
  *
  * @param c {Client} the client, signed in or with `withUser`
  * @param query {list of string} parameters as for `items`, without `startIndex` or `limit`
- * @param most {int} the most items to read, 1 to `MAX_ITEMS`; more is an error. Each item keeps its JSON: about 22 KB of memory for a typical item
+ * @param most {int} the most items to read, 1 to `MAX_ITEMS`; more is an error. Each item keeps its
+ *   JSON: about 22 KB of memory for a typical item
  * @return {list of Item} the items
- * @throws {Error} kind "limit" when more than `most` items match; kind "jellyfin" when the query sets `startIndex`, `limit` or `enableTotalRecordCount`, the pages the server sends do not add up, a parameter is malformed, or a request fails
+ * @throws {Error} kind "limit" when more than `most` items match; kind "jellyfin" when the query
+ *   sets `startIndex`, `limit` or `enableTotalRecordCount`, the pages the server sends do not add
+ *   up, a parameter is malformed, or a request fails
  * @example
- *   def all as list of jellyfin.Item init jellyfin.allItems($c, ["includeItemTypes=Episode", "recursive=true", "isPlayed=false"], 5000);
+ *   def all as list of jellyfin.Item init jellyfin.allItems($c,
+ *       ["includeItemTypes=Episode", "recursive=true", "isPlayed=false"], 5000);
  */
-export func allItems(c as Client, query as list of string, most as int) {
+export func allItems(c as Client, query as list of string, most as int) as list of Item {
     checkRange($most, 1, MAX_ITEMS, "the most items");
     for (def x in $query) {
         def name as string init strings.lower($x);
@@ -325,8 +339,8 @@ export func allItems(c as Client, query as list of string, most as int) {
                 $total,
                 $most));
         }
-        if ($p.start != $start or $total < $start + len($p.items) or len($out) +
-            len($p.items) > $most) {
+        if ($p.start != $start or $total < $start + len($p.items) or
+            (len($p.items) == 0 and $total > $start) or len($out) + len($p.items) > $most) {
             fail(io.sprintf(
                 "allItems: the server sent page %d with %d items of %d; the paging does not add up",
                 $p.start,
@@ -336,11 +350,7 @@ export func allItems(c as Client, query as list of string, most as int) {
         for (def it in $p.items) {
             $out[] = $it;
         }
-        if (len($p.items) == 0) {
-            $start = $total;
-        } else {
-            $start = $start + len($p.items);
-        }
+        $start = $start + len($p.items);
     }
     return $out;
 }
@@ -351,10 +361,11 @@ export func allItems(c as Client, query as list of string, most as int) {
  * @param c {Client} the client, signed in or with `withUser`
  * @param id {string} the item's id
  * @return {Item} the item
- * @throws {HttpError} kind "jellyfin.http" when the item does not exist (status 404) or another status is not 2xx
+ * @throws {HttpError} kind "jellyfin.http" when the item does not exist (status 404) or another
+ *   status is not 2xx
  * @throws {Error} kind "jellyfin" when the id is malformed, or the request fails
  */
-export func item(c as Client, id as string) {
+export func item(c as Client, id as string) as Item {
     checkId($id, "an item id");
     return itemFrom(request(
         $c,
@@ -372,12 +383,17 @@ export func item(c as Client, id as string) {
  * @param limit {int} the most results, 1 to 1000
  * @return {list of Item} the matches
  */
-export func search(c as Client, term as string, limit as int) {
+export func search(c as Client, term as string, limit as int) as list of Item {
     if (strings.trim($term) == "") {
         fail("search: the term is empty");
     }
     checkRange($limit, 1, 1000, "the limit");
-    return items($c, ["searchTerm=" + $term, "recursive=true", "limit=" + convert.toString($limit)]).items;
+    def query as list of string init [
+        "searchTerm=" + $term,
+        "recursive=true",
+        "limit=" + convert.toString($limit)
+    ];
+    return items($c, $query).items;
 }
 
 /**
@@ -388,7 +404,7 @@ export func search(c as Client, term as string, limit as int) {
  * @param limit {int} the most items, 1 to 1000
  * @return {list of Item} the items
  */
-export func latest(c as Client, parentId as string, limit as int) {
+export func latest(c as Client, parentId as string, limit as int) as list of Item {
     checkRange($limit, 1, 1000, "the limit");
     def q as list of string init [
         userParam($c, "latest"),
@@ -409,14 +425,15 @@ export func latest(c as Client, parentId as string, limit as int) {
  * @param limit {int} the most items, 1 to 1000
  * @return {list of Item} the items, with `positionSeconds`
  */
-export func resume(c as Client, limit as int) {
+export func resume(c as Client, limit as int) as list of Item {
     checkRange($limit, 1, 1000, "the limit");
     def q as list of string init [
         userParam($c, "resume"),
         "limit=" + convert.toString($limit),
         FIELDS
     ];
-    return pageFrom(request($c, "GET", "/UserItems/Resume" + queryOf($q), "", "resume"), "resume").items;
+    def v as json.Value init request($c, "GET", "/UserItems/Resume" + queryOf($q), "", "resume");
+    return pageFrom($v, "resume").items;
 }
 
 /**
@@ -426,14 +443,15 @@ export func resume(c as Client, limit as int) {
  * @param limit {int} the most episodes, 1 to 1000
  * @return {list of Item} the episodes
  */
-export func nextUp(c as Client, limit as int) {
+export func nextUp(c as Client, limit as int) as list of Item {
     checkRange($limit, 1, 1000, "the limit");
     def q as list of string init [
         userParam($c, "nextUp"),
         "limit=" + convert.toString($limit),
         FIELDS
     ];
-    return pageFrom(request($c, "GET", "/Shows/NextUp" + queryOf($q), "", "next up"), "next up").items;
+    def v as json.Value init request($c, "GET", "/Shows/NextUp" + queryOf($q), "", "next up");
+    return pageFrom($v, "next up").items;
 }
 
 /**
@@ -444,7 +462,7 @@ export func nextUp(c as Client, limit as int) {
  * @param seriesId {string} the series' id
  * @return {list of Item} the episodes, with `season` and `episode`
  */
-export func episodes(c as Client, seriesId as string) {
+export func episodes(c as Client, seriesId as string) as list of Item {
     checkId($seriesId, "a series id");
     def path as string init "/Shows/" + $seriesId + "/Episodes" +
         queryOf([userParam($c, "episodes"), "isMissing=false", FIELDS]);
@@ -459,7 +477,7 @@ export func episodes(c as Client, seriesId as string) {
  * @param played {bool} true for played, false for not played
  * @throws {Error} kind "jellyfin" when the id is malformed or the request fails
  */
-export func setPlayed(c as Client, id as string, played as bool) {
+export func setPlayed(c as Client, id as string, played as bool) as null {
     checkId($id, "an item id");
     def method as string init "DELETE";
     if ($played) {
@@ -481,7 +499,7 @@ export func setPlayed(c as Client, id as string, played as bool) {
  * @param favorite {bool} true to add, false to take out
  * @throws {Error} kind "jellyfin" when the id is malformed or the request fails
  */
-export func setFavorite(c as Client, id as string, favorite as bool) {
+export func setFavorite(c as Client, id as string, favorite as bool) as null {
     checkId($id, "an item id");
     def method as string init "DELETE";
     if ($favorite) {
@@ -503,15 +521,18 @@ export func setFavorite(c as Client, id as string, favorite as bool) {
  * @param type {string} `Primary` (the poster), `Backdrop`, `Logo`, `Thumb`, `Banner`, `Art`, ...
  * @param maxWidth {int} scale it down to at most this width, 0 for the original size
  * @return {bytes} the image (JPEG, PNG or WebP, as stored)
- * @throws {HttpError} kind "jellyfin.http" when the item has no such image (status 404) or another status is not 2xx
- * @throws {Error} kind "jellyfin" when the type is unknown; kind "limit" when the image is larger than `maxBytes`
+ * @throws {HttpError} kind "jellyfin.http" when the item has no such image (status 404) or another
+ *   status is not 2xx
+ * @throws {Error} kind "jellyfin" when the type is unknown; kind "limit" when the image is larger
+ *   than `maxBytes`
  * @example
  *   fs.writeBytes("poster.jpg", jellyfin.image($c, $movie.id, "Primary", 600));
  */
-export func image(c as Client, id as string, type as string, maxWidth as int) {
+export func image(c as Client, id as string, type as string, maxWidth as int) as bytes {
     checkId($id, "an item id");
     if (not lists.contains(IMAGE_TYPES, $type)) {
-        fail("an image type is one of " + strings.join(IMAGE_TYPES, ", ") + ", got " + shown($type));
+        fail("an image type is one of " + strings.join(IMAGE_TYPES, ", ") + ", got " +
+            shown($type));
     }
     checkRange($maxWidth, 0, 10000, "the width");
     def path as string init "/Items/" + $id + "/Images/" + $type;
@@ -531,10 +552,11 @@ export func image(c as Client, id as string, type as string, maxWidth as int) {
  *
  * @param c {Client} the client, as an administrator
  * @param id {string} the item's id
- * @throws {HttpError} kind "jellyfin.http" when the user is not an administrator (status 403) or another status is not 2xx
+ * @throws {HttpError} kind "jellyfin.http" when the user is not an administrator (status 403) or
+ *   another status is not 2xx
  * @throws {Error} kind "jellyfin" when the id is malformed, or the request fails
  */
-export func refreshItem(c as Client, id as string) {
+export func refreshItem(c as Client, id as string) as null {
     checkId($id, "an item id");
     def q as string init queryOf(["metadataRefreshMode=Default", "imageRefreshMode=Default"]);
     request($c, "POST", "/Items/" + $id + "/Refresh" + $q, "", "refreshItem " + $id);

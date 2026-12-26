@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jellyfin - white-box tests for the admin topic. Spliced into
 # jellyfin_test.j via include.
@@ -8,7 +8,8 @@
 func testServerInfo() {
     def f as Fake init startFake({
         "GET /System/Info/Public": "200\n\n" +
-            '{"ServerName":"den","Version":"10.11.2","Id":"abc","ProductName":"Jellyfin Server","StartupWizardCompleted":true}'
+            '{"ServerName":"den","Version":"10.11.2","Id":"abc","ProductName":"Jellyfin Server",' +
+            '"StartupWizardCompleted":true}'
     });
     def s as ServerInfo init serverInfo(client($f.base));
     testing.assertEqual($s.name + " " + $s.version, "den 10.11.2");
@@ -29,17 +30,21 @@ func testServerInfo() {
 func testUsersTasksAndSessions() {
     def f as Fake init startFake({
         "GET /Users/Me": "200\n\n" + '{"Id":"' + USER +
-            '","Name":"alice","HasPassword":true,"Policy":{"IsAdministrator":true,"IsDisabled":false}}',
+            '","Name":"alice","HasPassword":true,"Policy":{"IsAdministrator":true,' +
+            '"IsDisabled":false}}',
         "GET /Users": "200\n\n" + '[{"Id":"' + USER + '","Name":"alice"},{"Id":"' + ITEM +
             '","Name":"bob","Policy":{"IsDisabled":true}}]',
         "POST /Library/Refresh": "204\n\n",
         "GET /ScheduledTasks": "200\n\n" + '[{"Id":"' + ITEM +
-            '","Name":"Scan Media Library","Category":"Library","State":"Idle","LastExecutionResult":{"Status":"Completed"}}]',
+            '","Name":"Scan Media Library","Category":"Library","State":"Idle",' +
+            '"LastExecutionResult":{"Status":"Completed"}}]',
         "POST /ScheduledTasks/Running/" + ITEM: "204\n\n",
         "GET /Sessions": "200\n\n" +
-            '[{"Id":"s1","UserName":"alice","Client":"Jellyfin Web","DeviceName":"Firefox","SupportsRemoteControl":true,"NowPlayingItem":' +
+            '[{"Id":"s1","UserName":"alice","Client":"Jellyfin Web","DeviceName":"Firefox",' +
+            '"SupportsRemoteControl":true,"NowPlayingItem":' +
             EPISODE +
-            ',"PlayState":{"IsPaused":true,"PositionTicks":1200000000}},{"Id":"s2","Client":"Jennifer"}]',
+            ',"PlayState":{"IsPaused":true,"PositionTicks":1200000000}},' +
+            '{"Id":"s2","Client":"Jennifer"}]',
         "POST /Sessions/s1/Message": "204\n\n",
         "POST /Sessions/s1/Playing/Unpause": "204\n\n"
     });

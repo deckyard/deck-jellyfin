@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jellyfin - white-box tests for the core topic, and the fake server the
 # other overlays use. Spliced into jellyfin_test.j via include.
@@ -175,10 +175,12 @@ func testTheAuthorizationHeader() {
         "dev-0001");
     testing.assertEqual(
         authorization($c),
-        "MediaBrowser Client=\"Media Sync\", Device=\"backup-host\", DeviceId=\"dev-0001\", Version=\"1\"");
+        "MediaBrowser Client=\"Media Sync\", Device=\"backup-host\", DeviceId=\"dev-0001\", " +
+            "Version=\"1\"");
     testing.assertEqual(
         authorization(withToken($c, TOKEN)),
-        "MediaBrowser Client=\"Media Sync\", Device=\"backup-host\", DeviceId=\"dev-0001\", Version=\"1\", Token=\"" +
+        "MediaBrowser Client=\"Media Sync\", Device=\"backup-host\", DeviceId=\"dev-0001\", " +
+            "Version=\"1\", Token=\"" +
             TOKEN + "\"");
     for (def bad in [["a\"b", "d", "dev-0001"], ["a", "d,e", "dev-0001"], ["a", "d", "x"]]) {
         try {
@@ -373,7 +375,8 @@ func testTamperedClientsAndMalformedLogins() {
         "POST /Users/AuthenticateByName": "200\n\n" +
             '{"User":{"Id":"../x?y"},"AccessToken":"tok\", Client=\"evil"}',
         "GET /Items": "400\n\n" +
-            '{"title":"One or more validation errors occurred.","errors":{"limit":["The value is not valid."]}}'
+            '{"title":"One or more validation errors occurred.","errors":{"limit":["The value is ' +
+            'not valid."]}}'
     });
     try {
         login(client($f.base), "alice", "x");
@@ -428,6 +431,25 @@ func testTamperedClientsAndMalformedLogins() {
         withDevice(client("https://m.example.org"), "C++ Sync", "host", "dev-00001");
         missed("a + in a name");
     } catch (e) {
-        testing.assertContains($e.message, "client and device names are");
+        testing.assertTrue(strings.endsWith(
+            $e.message,
+            "client and device names are 1 to 64 letters, digits, spaces and ._()-"));
+    }
+}
+
+func testUrlErrorsHideThePassword() {
+    for (def bad in [
+        "https://admin:s3cret@m.example.org",
+        "http://admin:s3/cr@et@m.example.org:8096",
+        "admin:s3cret@m.example.org"
+    ]) {
+        try {
+            client($bad);
+            missed($bad);
+        } catch (e) {
+            testing.assertEqual($e.kind, "jellyfin");
+            testing.assertContains($e.message, "***@m.example.org");
+            testing.assertFalse(strings.contains($e.message, "s3"));
+        }
     }
 }

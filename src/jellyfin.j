@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 # pragma-jennifer-capability: net
 
 /**
@@ -31,7 +31,8 @@
  * @module jellyfin
  * @see https://api.jellyfin.org/
  * @example
- *   def c as jellyfin.Client init jellyfin.login(jellyfin.client("https://media.example.org"), "alice", $password);
+ *   def c as jellyfin.Client init jellyfin.login(jellyfin.client("https://media.example.org"),
+ *       "alice", $password);
  *   for (def m in jellyfin.latest($c, "", 10)) {
  *       io.printf("%s (%d)\n", $m.name, $m.year);
  *   }

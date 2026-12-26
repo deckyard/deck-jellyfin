@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jellyfin - admin: the server, users, library scans, scheduled tasks and the
 # sessions of clients playing media. Spliced into jellyfin.j via include.
@@ -59,11 +59,13 @@ export def struct User {
  * A scheduled task: library scan, metadata refresh, cleanup, ...
  *
  * @field id {string} the task's id
- * @field key {string} its stable key, such as `RefreshLibrary`; the name is translated, the key is not
+ * @field key {string} its stable key, such as `RefreshLibrary`; the name is translated, the key is
+ *   not
  * @field name {string} its name, in the server's language
  * @field category {string} its category
  * @field state {string} `Idle`, `Running` or `Cancelling`
- * @field lastResult {string} how its last run ended: `Completed`, `Failed`, `Cancelled`, `Aborted`, or `""` when it never ran
+ * @field lastResult {string} how its last run ended: `Completed`, `Failed`, `Cancelled`, `Aborted`,
+ *   or `""` when it never ran
  */
 export def struct Task {
     id as string,
@@ -104,13 +106,14 @@ export def struct Session {
  *
  * @param c {Client} the client
  * @return {ServerInfo} the server
- * @throws {Error} kind "jellyfin" when the server is not Jellyfin or is older than `MIN_MAJOR`; kind "timeout" when it does not answer in time
+ * @throws {Error} kind "jellyfin" when the server is not Jellyfin or is older than `MIN_MAJOR`;
+ *   kind "timeout" when it does not answer in time
  * @throws {net.NetError} kind "net" when the network fails (refused, unreachable, DNS, TLS)
  * @example
  *   def s as jellyfin.ServerInfo init jellyfin.serverInfo($c);
  *   io.printf("%s %s\n", $s.name, $s.version);
  */
-export func serverInfo(c as Client) {
+export func serverInfo(c as Client) as ServerInfo {
     def v as json.Value init request($c, "GET", "/System/Info/Public", "", "serverInfo");
     def s as ServerInfo init ServerInfo{
         name: textAt($v, "/ServerName"),
@@ -125,7 +128,8 @@ export func serverInfo(c as Client) {
         fail("serverInfo: " + shown($c.baseUrl) + " does not answer as a Jellyfin server");
     }
     if (convert.toInt($m.groups[0]) < MIN_MAJOR) {
-        fail("serverInfo: Jellyfin " + $s.version + " is older than " + convert.toString(MIN_MAJOR));
+        fail("serverInfo: Jellyfin " + $s.version + " is older than " +
+            convert.toString(MIN_MAJOR));
     }
     return $s;
 }
@@ -156,7 +160,7 @@ func userFrom(v as json.Value) {
  * @param c {Client} the client, signed in with `login` (an API key is no user)
  * @return {User} the user
  */
-export func me(c as Client) {
+export func me(c as Client) as User {
     return userFrom(request($c, "GET", "/Users/Me", "", "me"));
 }
 
@@ -167,7 +171,7 @@ export func me(c as Client) {
  * @param c {Client} the client
  * @return {list of User} the users
  */
-export func users(c as Client) {
+export func users(c as Client) as list of User {
     def v as json.Value init request($c, "GET", "/Users", "", "users");
     if (json.typeOf($v) != "list") {
         fail("users: the server returned no list");
@@ -185,7 +189,7 @@ export func users(c as Client) {
  *
  * @param c {Client} the client, as an administrator or with an API key
  */
-export func refreshLibrary(c as Client) {
+export func refreshLibrary(c as Client) as null {
     request($c, "POST", "/Library/Refresh", "", "refreshLibrary");
 }
 
@@ -195,7 +199,7 @@ export func refreshLibrary(c as Client) {
  * @param c {Client} the client, as an administrator or with an API key
  * @return {list of Task} the tasks
  */
-export func tasks(c as Client) {
+export func tasks(c as Client) as list of Task {
     def v as json.Value init request($c, "GET", "/ScheduledTasks", "", "tasks");
     if (json.typeOf($v) != "list") {
         fail("tasks: the server returned no list");
@@ -224,7 +228,7 @@ export func tasks(c as Client) {
  * @param c {Client} the client, as an administrator or with an API key
  * @param id {string} the task's id, from `tasks`
  */
-export func runTask(c as Client, id as string) {
+export func runTask(c as Client, id as string) as null {
     checkId($id, "a task id");
     request($c, "POST", "/ScheduledTasks/Running/" + $id, "", "runTask " + $id);
 }
@@ -242,7 +246,7 @@ export func runTask(c as Client, id as string) {
  *       }
  *   }
  */
-export func sessions(c as Client) {
+export func sessions(c as Client) as list of Session {
     def v as json.Value init request($c, "GET", "/Sessions", "", "sessions");
     if (json.typeOf($v) != "list") {
         fail("sessions: the server returned no list");
@@ -298,7 +302,7 @@ export func sendMessage(
     sessionId as string,
     header as string,
     text as string,
-    timeoutMs as int) {
+    timeoutMs as int) as null {
     checkSession($sessionId);
     if ($text == "") {
         fail("sendMessage: the text is empty");
@@ -316,9 +320,10 @@ export func sendMessage(
  *
  * @param c {Client} the client
  * @param sessionId {string} the session, from `sessions`
- * @param command {string} `Pause`, `Unpause`, `PlayPause`, `Stop`, `NextTrack`, `PreviousTrack`, `Rewind` or `FastForward`
+ * @param command {string} `Pause`, `Unpause`, `PlayPause`, `Stop`, `NextTrack`, `PreviousTrack`,
+ *   `Rewind` or `FastForward`
  */
-export func playstate(c as Client, sessionId as string, command as string) {
+export func playstate(c as Client, sessionId as string, command as string) as null {
     checkSession($sessionId);
     if (not lists.contains(COMMANDS, $command)) {
         fail("a playback command is one of " + strings.join(COMMANDS, ", ") + ", got " +

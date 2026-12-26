@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jellyfin - core: the client and its settings, the MediaBrowser
 # authorization header, signing in and out, the HTTP exchange with its
@@ -17,10 +17,12 @@ export def const MIN_MAJOR as int init 10;
 
 # what an error message never shows: control characters and the bidi controls
 # that reorder a terminal line
-def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{061c}\x{200b}-\x{200f}\x{2028}-\x{202e}\x{2060}-\x{2069}\x{feff}]';
+def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{061c}\x{200b}-\x{200f}' +
+    '\x{2028}-\x{202e}\x{2060}-\x{2069}\x{feff}]';
 
 # an item, user or session id: a GUID, plain or with dashes
-def const GUID as string init '^([0-9A-Fa-f]{32}|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$';
+def const GUID as string init '^([0-9A-Fa-f]{32}|' +
+    '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$';
 
 # a query parameter name
 def const PARAM as string init '^[A-Za-z][A-Za-z0-9]*$';
@@ -42,14 +44,16 @@ def const LOOPBACK as list of string init ["127.0.0.1", "localhost", "[::1]"];
  * sign in with `login` or `withToken`, change it with the `with*`
  * functions.
  *
- * @field baseUrl {string} the server's URL without a trailing slash, such as `https://media.example.org`
+ * @field baseUrl {string} the server's URL without a trailing slash, such as
+ *   `https://media.example.org`
  * @field token {string} the access token or API key, `""` before signing in
  * @field userId {string} the user the per-user calls are for, `""` when not set
  * @field clientName {string} the client name the server shows, `Jennifer` by default
  * @field deviceName {string} the device name the server shows
  * @field deviceId {string} the device id; the server keeps one session per device
  * @field tls {net.TLSOptions} certificate checks for an `https` URL
- * @field allowPlainHttp {bool} whether plain `http` to another machine is allowed (the password and token then cross the network in clear)
+ * @field allowPlainHttp {bool} whether plain `http` to another machine is allowed (the password and
+ *   token then cross the network in clear)
  * @field timeoutMs {int} how long one request may take
  * @field maxBytes {int} the largest response read
  */
@@ -92,7 +96,8 @@ func failLimit(message as string) {
  * @field kind {string} always "jellyfin.http"
  * @field message {string} `jellyfin: <request>: <why> (HTTP nnn)`
  * @field status {int} the HTTP status, such as 401 or 404
- * @field fields {map of string to string} the validation errors of an ASP.NET answer, field -> its first message; empty when it has none
+ * @field fields {map of string to string} the validation errors of an ASP.NET answer, field -> its
+ *   first message; empty when it has none
  */
 export def struct HttpError {
     kind as string,
@@ -146,6 +151,16 @@ func shown(s as string) {
 }
 
 /**
+ * A URL quoted for an error message, its user name and password hidden.
+ *
+ * @param url {string} the URL
+ * @return {string} the URL in double quotes, `***` for what stands before an `@`
+ */
+func shownUrl(url as string) {
+    return shown(regex.replace('(?s)^([^/]*//)?.*@', $url, '$1***@'));
+}
+
+/**
  * Refuse an int outside a range.
  *
  * @param value {int} the value
@@ -177,13 +192,15 @@ func checkId(id as string, what as string) {
  * client gets a random device id; give a stable one with `withDevice` so
  * the server does not collect a session per run.
  *
- * @param baseUrl {string} the server's URL, such as `https://media.example.org` or `http://localhost:8096`
+ * @param baseUrl {string} the server's URL, such as `https://media.example.org` or
+ *   `http://localhost:8096`
  * @return {Client} the client
- * @throws {Error} kind "jellyfin" when the URL is not an absolute http(s) URL without query or fragment, or plain http to another machine
+ * @throws {Error} kind "jellyfin" when the URL is not an absolute http(s) URL without query or
+ *   fragment, or plain http to another machine
  * @example
  *   def c as jellyfin.Client init jellyfin.client("https://media.example.org");
  */
-export func client(baseUrl as string) {
+export func client(baseUrl as string) as Client {
     def base as string init $baseUrl;
     while (strings.endsWith($base, "/")) {
         $base = $base[..len($base) - 1];
@@ -212,13 +229,16 @@ export func client(baseUrl as string) {
  */
 func checkUrl(c as Client) {
     def m as regex.Match init regex.find(
-        '^(https?)://(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*)(:([0-9]{1,5}))?(/[A-Za-z0-9._~-]+)*/?$',
+        '^(https?)://(\[[0-9A-Fa-f:.]+\]|' +
+            '[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*)' +
+            '(:([0-9]{1,5}))?(/[A-Za-z0-9._~-]+)*/?$',
         $c.baseUrl);
     if ($m.start < 0 or regex.matches('/\.+(/|$)', $c.baseUrl) or
         ($m.groups[6] != "" and
         (convert.toInt($m.groups[6]) < 1 or convert.toInt($m.groups[6]) > 65535))) {
-        fail("a base URL is http(s)://host[:port][/path], port 1 to 65535, the path plain segments, got " +
-            shown($c.baseUrl));
+        fail("a base URL is http(s)://host[:port][/path], port 1 to 65535, the path plain " +
+            "segments, got " +
+            shownUrl($c.baseUrl));
     }
     if ($m.groups[0] == "http" and not $c.allowPlainHttp and
         not lists.contains(LOOPBACK, strings.lower($m.groups[1]))) {
@@ -234,7 +254,7 @@ func checkUrl(c as Client) {
  * @param c {Client} the client
  * @return {Client} the client
  */
-export func withPlainHttp(c as Client) {
+export func withPlainHttp(c as Client) as Client {
     $c.allowPlainHttp = true;
     return $c;
 }
@@ -250,7 +270,7 @@ export func withPlainHttp(c as Client) {
  * @example
  *   $c = jellyfin.withUser(jellyfin.withToken($c, $apiKey), $userId);
  */
-export func withToken(c as Client, token as string) {
+export func withToken(c as Client, token as string) as Client {
     if (not regex.matches(TOKEN_FORM, $token)) {
         fail("a token is 8 to 512 letters, digits and ._~-");
     }
@@ -266,7 +286,7 @@ export func withToken(c as Client, token as string) {
  * @param userId {string} the user's id
  * @return {Client} the client
  */
-export func withUser(c as Client, userId as string) {
+export func withUser(c as Client, userId as string) as Client {
     checkId($userId, "a user id");
     $c.userId = $userId;
     return $c;
@@ -287,9 +307,9 @@ export func withDevice(
     c as Client,
     clientName as string,
     deviceName as string,
-    deviceId as string) {
+    deviceId as string) as Client {
     if (not regex.matches(LABEL, $clientName) or not regex.matches(LABEL, $deviceName)) {
-        fail("client and device names are 1 to 64 letters, digits, spaces and ._()+-");
+        fail("client and device names are 1 to 64 letters, digits, spaces and ._()-");
     }
     if (not regex.matches('^[A-Za-z0-9-]{8,64}$', $deviceId)) {
         fail("a device id is 8 to 64 letters, digits and -, got " + shown($deviceId));
@@ -307,7 +327,7 @@ export func withDevice(
  * @param tls {net.TLSOptions} the options (`caCert`, `skipVerify`)
  * @return {Client} the client
  */
-export func withTls(c as Client, tls as net.TLSOptions) {
+export func withTls(c as Client, tls as net.TLSOptions) as Client {
     $c.tls = $tls;
     return $c;
 }
@@ -319,7 +339,7 @@ export func withTls(c as Client, tls as net.TLSOptions) {
  * @param ms {int} 1000 to 86400000 milliseconds
  * @return {Client} the client
  */
-export func withTimeout(c as Client, ms as int) {
+export func withTimeout(c as Client, ms as int) as Client {
     checkRange($ms, 1000, 86400000, "the timeout");
     $c.timeoutMs = $ms;
     return $c;
@@ -332,7 +352,7 @@ export func withTimeout(c as Client, ms as int) {
  * @param most {int} 65536 to 268435456 bytes
  * @return {Client} the client
  */
-export func withMaxBytes(c as Client, most as int) {
+export func withMaxBytes(c as Client, most as int) as Client {
     checkRange($most, 65536, 268435456, "the largest response");
     $c.maxBytes = $most;
     return $c;
@@ -343,13 +363,15 @@ export func withMaxBytes(c as Client, most as int) {
  * once signed in, the token.
  *
  * @param c {Client} the client
- * @return {string} `MediaBrowser Client="...", Device="...", DeviceId="...", Version="...", Token="..."`
+ * @return {string}
+ *   `MediaBrowser Client="...", Device="...", DeviceId="...", Version="...", Token="..."`
  */
 func authorization(c as Client) {
     if (not regex.matches(LABEL, $c.clientName) or not regex.matches(LABEL, $c.deviceName) or
         not regex.matches('^[A-Za-z0-9-]{8,64}$', $c.deviceId) or
         ($c.token != "" and not regex.matches(TOKEN_FORM, $c.token))) {
-        fail("the client's names, device id or token were changed to something the header cannot carry");
+        fail("the client's names, device id or token were changed to something the header cannot " +
+            "carry");
     }
     def h as string init "MediaBrowser Client=\"" + $c.clientName + "\", Device=\"" +
         $c.deviceName +
@@ -419,9 +441,8 @@ func exchange(c as Client, method as string, path as string, body as string, wha
     try {
         return task.waitTimeout($t, $timeoutMs);
     } catch (e) {
-        # A cancel is kind "cancelled" (jennifer after 0.25); the message
-        # match is for older interpreters and goes with the next floor raise.
-        if ($e.kind == "cancelled" or $e.message == "task cancelled") {
+        # A cancelled task is kind "cancelled": pass it on.
+        if ($e.kind == "cancelled") {
             task.cancel($t);
             task.discard($t);
             throw $e;
@@ -434,10 +455,8 @@ func exchange(c as Client, method as string, path as string, body as string, wha
                 message: io.sprintf("jellyfin: %s: no answer within %d ms", $what, $timeoutMs)
             };
         }
-        # A cap is kind "limit" (jennifer after 0.25: http, net); the message
-        # match is for older interpreters and goes with the next floor raise.
-        if ($e.kind == "limit" or
-            (strings.startsWith($e.message, "http: ") and strings.contains($e.message, " exceed"))) {
+        # A reached cap of http or net is kind "limit".
+        if ($e.kind == "limit") {
             failLimit(io.sprintf("%s: the response is over %d bytes", $what, $maxBytes));
         }
         # A reply cut short is kind "closed": passed on unchanged.
@@ -544,7 +563,8 @@ func checkStatus(r as http.BytesResponse, what as string) {
  * messages), each field with its first message.
  *
  * @param v {json.Value} the answer
- * @return {map of string to string} field -> its first message (`""` when it has none); empty when the answer has no errors
+ * @return {map of string to string} field -> its first message (`""` when it has none); empty when
+ *   the answer has no errors
  */
 func fieldErrors(v as json.Value) {
     def fields as map of string to string init {};
@@ -591,13 +611,15 @@ func fieldText(fields as map of string to string) {
  * @param username {string} the user name
  * @param password {string} the password, `""` for a user without one
  * @return {Client} the signed-in client
- * @throws {HttpError} kind "jellyfin.http" when the server refuses the name or password (status 401) or another status is not 2xx
- * @throws {Error} kind "jellyfin" when the server answers malformed; kind "timeout" when it does not answer in time
+ * @throws {HttpError} kind "jellyfin.http" when the server refuses the name or password (status
+ *   401) or another status is not 2xx
+ * @throws {Error} kind "jellyfin" when the server answers malformed; kind "timeout" when it does
+ *   not answer in time
  * @throws {net.NetError} kind "net" when the network fails (refused, unreachable, DNS, TLS)
  * @example
  *   $c = jellyfin.login($c, "alice", os.getEnv("JELLYFIN_PASSWORD"));
  */
-export func login(c as Client, username as string, password as string) {
+export func login(c as Client, username as string, password as string) as Client {
     if ($username == "") {
         fail("login: the user name is empty");
     }
@@ -636,7 +658,7 @@ export func login(c as Client, username as string, password as string) {
  * @param c {Client} the signed-in client
  * @return {Client} the client without its token
  */
-export func logout(c as Client) {
+export func logout(c as Client) as Client {
     if ($c.token == "") {
         fail("logout: not signed in");
     }
@@ -657,14 +679,15 @@ export func logout(c as Client) {
  * @throws {HttpError} kind "jellyfin.http" when the status is not 2xx
  * @throws {Error} kind "jellyfin" when the method or path is malformed, or the request fails
  * @example
- *   def similar as json.Value init jellyfin.call($c, "GET", "/Items/" + $id + "/Similar", ["limit=5"], json.decode("null"));
+ *   def similar as json.Value init jellyfin.call($c, "GET", "/Items/" + $id + "/Similar",
+ *       ["limit=5"], json.decode("null"));
  */
 export func call(
     c as Client,
     method as string,
     path as string,
     query as list of string,
-    body as json.Value) {
+    body as json.Value) as json.Value {
     if (not lists.contains(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], $method)) {
         fail("a method is GET, POST, PUT, PATCH, DELETE or HEAD, got " + shown($method));
     }

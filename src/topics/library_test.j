@@ -1,12 +1,17 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jellyfin - white-box tests for the library topic. Spliced into
 # jellyfin_test.j via include.
 
 # an episode as the server sends it
-def const EPISODE as string init '{"Id":"0a1b2c3d4e5f60718293a4b5c6d7e8f9","Name":"Pilot","Type":"Episode","ParentId":"1111111111111111111111111111aaaa","SeriesId":"2222222222222222222222222222bbbb","SeriesName":"The Show","ParentIndexNumber":1,"IndexNumber":1,"ProductionYear":2024,"RunTimeTicks":26400000000,"Path":"/media/tv/s01e01.mkv","UserData":{"Played":false,"IsFavorite":true,"PlaybackPositionTicks":6000000000}}';
+def const EPISODE as string init '{"Id":"0a1b2c3d4e5f60718293a4b5c6d7e8f9","Name":"Pilot",' +
+    '"Type":"Episode","ParentId":"1111111111111111111111111111aaaa",' +
+    '"SeriesId":"2222222222222222222222222222bbbb","SeriesName":"The Show","ParentIndexNumber":1,' +
+    '"IndexNumber":1,"ProductionYear":2024,"RunTimeTicks":26400000000,' +
+    '"Path":"/media/tv/s01e01.mkv","UserData":{"Played":false,"IsFavorite":true,' +
+    '"PlaybackPositionTicks":6000000000}}';
 
 /**
  * A page of the fake's items.
@@ -66,7 +71,8 @@ func testLibrariesItemsAndSearch() {
     def f as Fake init startFake({
         "GET /UserViews?userId=" + USER: "200\n\n" +
             '{"Items":[{"Id":"' + guid(1) +
-            '","Name":"Movies","Type":"CollectionFolder","CollectionType":"movies"}],"TotalRecordCount":1}',
+            '","Name":"Movies","Type":"CollectionFolder","CollectionType":"movies"}],' +
+            '"TotalRecordCount":1}',
         "GET /Items?userId=" + USER +
             "&includeItemTypes=Movie&limit=2&fields=ParentId%2CPath": "200\n\n" +
             pageJson([guid(5), guid(6)], 9, 0),
@@ -223,10 +229,28 @@ func testAllItemsRefusesWhatWouldMislead() {
         testing.assertContains($e.message, "the paging does not add up");
     }
     stopFake($g);
+    def h as Fake init startFake({"GET /Items": "200\n\n" + pageJson([], 5, 0)});
+    try {
+        allItems(fakeClient($h), [], 10);
+        missed("an empty page before the end");
+    } catch (e) {
+        testing.assertContains($e.message, "the paging does not add up");
+    }
+    stopFake($h);
     try {
         itemFrom(json.decode('{"Id":"../../x"}'));
         missed("a path as id");
     } catch (e) {
         testing.assertContains($e.message, "without a GUID Id");
+    }
+}
+
+func testIntegersOutsideInt64() {
+    try {
+        intAt(json.decode('{"n": 9223372036854775808}'), "/n");
+        missed("an integer past 64 bits");
+    } catch (e) {
+        testing.assertEqual($e.kind, "jellyfin");
+        testing.assertContains($e.message, "\"/n\" is out of range: 9223372036854775808");
     }
 }
