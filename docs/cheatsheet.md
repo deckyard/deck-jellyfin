@@ -89,7 +89,8 @@ is a `Client`; a `query` is a `list of string` of `name=value` parameters.
 | `deviceName as string` | the device name the server shows |
 | `deviceId as string` | the device id |
 | `tls as net.TLSOptions` | certificate checks for https |
-| `allowPlainHttp as bool` | plain http to another machine allowed |
+| `allowInsecureHttp as bool` | plain http to another machine allowed |
+| `allowPlainHttp as bool` | deprecated: the old name of `allowInsecureHttp` |
 | `timeoutMs as int` | the deadline of one request |
 | `maxBytes as int` | the largest response |
 

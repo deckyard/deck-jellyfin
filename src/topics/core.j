@@ -52,8 +52,9 @@ def const LOOPBACK as list of string init ["127.0.0.1", "localhost", "[::1]"];
  * @field deviceName {string} the device name the server shows
  * @field deviceId {string} the device id; the server keeps one session per device
  * @field tls {net.TLSOptions} certificate checks for an `https` URL
- * @field allowPlainHttp {bool} whether plain `http` to another machine is allowed (the password and
+ * @field allowInsecureHttp {bool} whether plain `http` to another machine is allowed (the password and
  *   token then cross the network in clear)
+ * @field allowPlainHttp {bool} deprecated: the old name of `allowInsecureHttp`; either allows it
  * @field timeoutMs {int} how long one request may take
  * @field maxBytes {int} the largest response read
  */
@@ -65,6 +66,7 @@ export def struct Client {
     deviceName as string,
     deviceId as string,
     tls as net.TLSOptions,
+    allowInsecureHttp as bool,
     allowPlainHttp as bool,
     timeoutMs as int,
     maxBytes as int
@@ -213,6 +215,7 @@ export func client(baseUrl as string) as Client {
         deviceName: "jennifer",
         deviceId: strings.replace(uuid.v4(), "-", ""),
         tls: net.TLSOptions{},
+        allowInsecureHttp: false,
         allowPlainHttp: false,
         timeoutMs: DEFAULT_TIMEOUT_MS,
         maxBytes: DEFAULT_MAX_BYTES
@@ -223,7 +226,7 @@ export func client(baseUrl as string) as Client {
 
 /**
  * Refuse a base URL that is not absolute http(s), has a query or fragment,
- * or is plain http to another machine without `allowPlainHttp`.
+ * or is plain http to another machine without `allowInsecureHttp`.
  *
  * @param c {Client} the client
  */
@@ -240,7 +243,7 @@ func checkUrl(c as Client) {
             "segments, got " +
             shownUrl($c.baseUrl));
     }
-    if ($m.groups[0] == "http" and not $c.allowPlainHttp and
+    if ($m.groups[0] == "http" and not ($c.allowInsecureHttp or $c.allowPlainHttp) and
         not lists.contains(LOOPBACK, strings.lower($m.groups[1]))) {
         fail("plain http to " + shown($m.groups[1]) +
             " would send the password and token in clear: use https, or withPlainHttp");
@@ -255,6 +258,7 @@ func checkUrl(c as Client) {
  * @return {Client} the client
  */
 export func withPlainHttp(c as Client) as Client {
+    $c.allowInsecureHttp = true;
     $c.allowPlainHttp = true;
     return $c;
 }

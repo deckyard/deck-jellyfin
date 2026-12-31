@@ -148,6 +148,13 @@ func testClientUrlsAndSettings() {
     def lan as Client init client("https://nas.local:8096");
     $lan.baseUrl = "http://nas.local:8096";
     checkUrl(withPlainHttp($lan));
+    # either field alone allows it, the old name too
+    def named as Client init $lan;
+    $named.allowInsecureHttp = true;
+    checkUrl($named);
+    $named.allowInsecureHttp = false;
+    $named.allowPlainHttp = true;
+    checkUrl($named);
     testing.assertEqual(withTimeout($c, 5000).timeoutMs, 5000);
     testing.assertEqual(withMaxBytes($c, 65536).maxBytes, 65536);
     testing.assertTrue(withTls($c, net.TLSOptions{skipVerify: true}).tls.skipVerify);
